@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CC Irunés · Gestión de Técnicos</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root {
+    --bg: #f5f5f5; --surface: #ffffff; --surface2: #f0f0f0; --border: #e0e0e0;
+    --accent: #1a3a5c; --accent2: #2e6da4; --text: #1a1a1a; --muted: #888;
+    --danger: #c0392b; --success: #27ae60; --warning: #e67e22; --radius: 8px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: 'DM Sans', sans-serif; min-height: 100vh; }
+
+  #login-screen { display: flex; align-items: center; justify-content: center; min-height: 100vh; }
+  .login-box { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 3rem; width: 360px; display: flex; flex-direction: column; gap: 1.5rem; box-shadow: 0 4px 24px rgba(0,0,0,0.08); }
+  .login-logo { text-align: center; }
+  .login-logo span { font-family: 'DM Mono', monospace; font-size: 0.75rem; color: var(--muted); letter-spacing: 0.2em; text-transform: uppercase; }
+  .login-logo h1 { font-size: 1.4rem; font-weight: 600; color: var(--accent); margin-top: 0.5rem; }
+  .login-label { font-size: 0.8rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 0.5rem; }
+  .login-input { width: 100%; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); padding: 0.9rem 1rem; color: var(--text); font-family: 'DM Mono', monospace; font-size: 1.1rem; letter-spacing: 0.2em; outline: none; }
+  .login-input:focus { border-color: var(--accent); }
+  .login-btn { width: 100%; background: var(--accent); color: #fff; border: none; border-radius: var(--radius); padding: 0.9rem; font-weight: 600; font-size: 0.95rem; cursor: pointer; }
+  .login-error { color: var(--danger); font-size: 0.85rem; text-align: center; display: none; }
+
+  #app { display: none; }
+  .header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 1rem 2rem; display: flex; align-items: center; justify-content: space-between; }
+  .header-logo { font-family: 'DM Mono', monospace; font-size: 0.7rem; color: var(--muted); letter-spacing: 0.15em; }
+  .header-title { font-size: 1rem; font-weight: 600; color: var(--accent); }
+  .header-stats { display: flex; gap: 1.5rem; }
+  .stat { text-align: center; }
+  .stat-num { font-family: 'DM Mono', monospace; font-size: 1.1rem; font-weight: 500; color: var(--accent); }
+  .stat-label { font-size: 0.7rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.1em; }
+  .logout-btn { background: none; border: 1px solid var(--border); color: var(--muted); border-radius: var(--radius); padding: 0.4rem 1rem; cursor: pointer; font-size: 0.8rem; }
+  .logout-btn:hover { border-color: var(--danger); color: var(--danger); }
+
+  .main { padding: 2rem; max-width: 1400px; margin: 0 auto; }
+  .toolbar { display: flex; gap: 1rem; margin-bottom: 1.5rem; align-items: center; flex-wrap: wrap; }
+  .search-wrap { flex: 1; min-width: 250px; position: relative; }
+  .search-icon { position: absolute; left: 1rem; top: 50%; transform: translateY(-50%); color: var(--muted); }
+  .search-input { width: 100%; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 0.7rem 1rem 0.7rem 2.5rem; color: var(--text); font-size: 0.9rem; outline: none; }
+  .search-input:focus { border-color: var(--accent); }
+  .filter-select { background: var(--surface); border: 1px solid var(--border); color: var(--text); border-radius: var(--radius); padding: 0.7rem 1rem; font-size: 0.85rem; outline: none; cursor: pointer; }
+  .btn-add { background: var(--accent); color: #fff; border: none; border-radius: var(--radius); padding: 0.7rem 1.5rem; font-weight: 600; font-size: 0.85rem; cursor: pointer; white-space: nowrap; }
+  .btn-add:hover { opacity: 0.85; }
+
+  .table-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+  table { width: 100%; border-collapse: collapse; }
+  thead { background: var(--surface2); }
+  th { padding: 0.8rem 1rem; text-align: left; font-family: 'DM Mono', monospace; font-size: 0.7rem; color: var(--muted); letter-spacing: 0.1em; text-transform: uppercase; border-bottom: 1px solid var(--border); cursor: pointer; }
+  td { padding: 0.85rem 1rem; border-bottom: 1px solid var(--border); font-size: 0.88rem; vertical-align: middle; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: var(--surface2); cursor: pointer; }
+  .muted { color: var(--muted); font-size: 0.82rem; }
+  .badge { display: inline-block; padding: 0.2rem 0.7rem; border-radius: 20px; font-size: 0.72rem; font-weight: 600; white-space: nowrap; }
+  .badge-monitor { background: #eaf4fb; color: #1a6fa0; border: 1px solid #85c1e9; }
+  .badge-director1 { background: #fdecea; color: #c0392b; border: 1px solid #f1948a; }
+  .badge-director2 { background: #fef9e7; color: #b7770d; border: 1px solid #f9e79f; }
+  .badge-director3 { background: #e8f8ef; color: #1e8449; border: 1px solid #a9dfbf; }
+  .badge-practn3 { background: #f4ecf7; color: #7d3c98; border: 1px solid #d2b4de; }
+  .badge-mecanico { background: #f2f3f4; color: #566573; border: 1px solid #aab7b8; }
+  .badge-cadete { background: #fef9e7; color: #b7770d; border: 1px solid #f9e79f; font-size: 0.65rem; }
+  .badge-junior { background: #fdecea; color: #c0392b; border: 1px solid #f1948a; font-size: 0.65rem; }
+  .badge-infantil { background: #e8f8ef; color: #1e8449; border: 1px solid #a9dfbf; font-size: 0.65rem; }
+  .badge-alevin { background: #eaf4fb; color: #1a6fa0; border: 1px solid #85c1e9; font-size: 0.65rem; }
+  .badge-benjamin { background: #f4ecf7; color: #7d3c98; border: 1px solid #d2b4de; font-size: 0.65rem; }
+  .empty-row td { text-align: center; color: var(--muted); padding: 3rem; }
+
+  .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 100; align-items: center; justify-content: center; backdrop-filter: blur(4px); }
+  .modal-overlay.open { display: flex; }
+  .modal { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; width: 700px; max-width: 95vw; max-height: 90vh; overflow-y: auto; padding: 2rem; box-shadow: 0 8px 40px rgba(0,0,0,0.15); }
+  .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; }
+  .modal-title { font-size: 1.1rem; font-weight: 600; }
+  .modal-close { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 1.4rem; }
+  .section-sep { font-family: 'DM Mono', monospace; font-size: 0.7rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.15em; padding-bottom: 0.5rem; border-bottom: 1px solid var(--border); grid-column: 1/-1; margin-top: 0.5rem; }
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+  .form-group { display: flex; flex-direction: column; gap: 0.4rem; }
+  .form-group.full { grid-column: 1 / -1; }
+  .form-label { font-size: 0.75rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.1em; font-family: 'DM Mono', monospace; }
+  .form-input, .form-select { background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); padding: 0.7rem 0.9rem; color: var(--text); font-size: 0.9rem; outline: none; width: 100%; }
+  .form-input:focus, .form-select:focus { border-color: var(--accent); }
+  .cats-grid { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.3rem; }
+  .cat-check { display: flex; align-items: center; gap: 0.4rem; background: var(--bg); border: 1px solid var(--border); border-radius: 20px; padding: 0.3rem 0.8rem; cursor: pointer; font-size: 0.85rem; }
+  .cat-check input { accent-color: var(--accent); cursor: pointer; }
+  .modal-footer { display: flex; gap: 1rem; justify-content: flex-end; margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid var(--border); }
+  .btn-cancel { background: none; border: 1px solid var(--border); color: var(--muted); border-radius: var(--radius); padding: 0.7rem 1.5rem; cursor: pointer; font-size: 0.9rem; }
+  .btn-save { background: var(--accent); color: #fff; border: none; border-radius: var(--radius); padding: 0.7rem 1.5rem; font-weight: 600; font-size: 0.9rem; cursor: pointer; }
+  .btn-delete { background: none; border: 1px solid var(--danger); color: var(--danger); border-radius: var(--radius); padding: 0.7rem 1.5rem; cursor: pointer; font-size: 0.9rem; margin-right: auto; }
+  .btn-delete:hover { background: var(--danger); color: #fff; }
+
+  .toast { position: fixed; bottom: 2rem; right: 2rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1rem 1.5rem; font-size: 0.9rem; z-index: 200; transform: translateY(100px); opacity: 0; transition: all 0.3s; box-shadow: 0 4px 16px rgba(0,0,0,0.1); }
+  .toast.show { transform: translateY(0); opacity: 1; }
+  .toast.success { border-color: var(--success); color: var(--success); }
+  .toast.error { border-color: var(--danger); color: var(--danger); }
+</style>
+</head>
+<body>
+
+<div id="login-screen">
+  <div class="login-box">
+    <div class="login-logo">
+      <span>Club Ciclista Irunés</span>
+      <h1>Gestión de Técnicos</h1>
+    </div>
+    <div>
+      <div class="login-label">Código de acceso</div>
+      <input type="password" class="login-input" id="login-input" placeholder="••••••" maxlength="10" />
+    </div>
+    <button class="login-btn" onclick="doLogin()">Entrar</button>
+    <div class="login-error" id="login-error">Código incorrecto</div>
+  </div>
+</div>
+
+<div id="app">
+  <div class="header">
+    <div>
+      <div class="header-logo">CC Irunés</div>
+      <div class="header-title">Gestión de Técnicos</div>
+    </div>
+    <div class="header-stats">
+      <div class="stat"><div class="stat-num" id="stat-total">—</div><div class="stat-label">Total</div></div>
+      <div class="stat"><div class="stat-num" id="stat-directores">—</div><div class="stat-label">Directores</div></div>
+      <div class="stat"><div class="stat-num" id="stat-monitores">—</div><div class="stat-label">Monitores</div></div>
+    </div>
+    <button class="logout-btn" onclick="doLogout()">Salir</button>
+  </div>
+
+  <div class="main">
+    <div class="toolbar">
+      <div class="search-wrap">
+        <span class="search-icon">⌕</span>
+        <input type="text" class="search-input" id="search" placeholder="Buscar por nombre..." oninput="renderTable()" />
+      </div>
+      <select class="filter-select" id="filter-nivel" onchange="renderTable()">
+        <option value="">Todos los niveles</option>
+        <option value="Monitor">Monitor</option>
+        <option value="Director N1">Director N1</option>
+        <option value="Director N2">Director N2</option>
+        <option value="Director N3">Director N3</option>
+        <option value="Pract. N3">Pract. N3</option>
+        <option value="Mecanico">Mecánico</option>
+          <option value="Responsable">Responsable</option>
+      </select>
+      <select class="filter-select" id="filter-cat" onchange="renderTable()">
+        <option value="">Todas las categorías</option>
+        <option value="junior">Junior</option>
+        <option value="cadete">Cadete</option>
+        <option value="infantil">Infantil</option>
+        <option value="alevin">Alevín</option>
+        <option value="benjamin">Benjamín</option>
+      </select>
+      <button class="btn-add" onclick="openModal(null)">+ Nuevo técnico</button>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th onclick="sortBy('apellido1')">Nombre <span id="sort-apellido1"></span></th>
+            <th>Nivel</th>
+            <th>Categorías</th>
+            <th>Teléfono</th>
+            <th>Email</th>
+            <th>Licencia</th>
+            <th>UCI ID</th>
+            <th>Lic.</th>
+          </tr>
+        </thead>
+        <tbody id="table-body"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL TÉCNICO -->
+<div class="modal-overlay" id="modal">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title" id="modal-title">Nuevo técnico</div>
+      <button class="modal-close" onclick="closeModal()">×</button>
+    </div>
+    <div class="form-grid">
+      <div class="section-sep">Datos personales</div>
+      <div class="form-group">
+        <label class="form-label">Nombre</label>
+        <input type="text" class="form-input" id="f-nombre" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">Primer apellido</label>
+        <input type="text" class="form-input" id="f-ap1" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">Segundo apellido</label>
+        <input type="text" class="form-input" id="f-ap2" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">DNI</label>
+        <input type="text" class="form-input" id="f-dni" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">Teléfono</label>
+        <input type="text" class="form-input" id="f-tel" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">Email</label>
+        <input type="email" class="form-input" id="f-email" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">Fecha nacimiento</label>
+        <input type="date" class="form-input" id="f-fnac" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">Nº Cuenta (IBAN)</label>
+        <input type="text" class="form-input" id="f-cuenta" />
+      </div>
+
+      <div class="section-sep">Rol y categorías</div>
+      <div class="form-group">
+        <label class="form-label">Nivel</label>
+        <select class="form-select" id="f-nivel">
+          <option value="Monitor">Monitor</option>
+          <option value="Director N1">Director N1</option>
+          <option value="Director N2">Director N2</option>
+          <option value="Director N3">Director N3</option>
+          <option value="Pract. N3">Pract. N3</option>
+          <option value="Mecanico">Mecánico</option>
+          <option value="Responsable">Responsable</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Categoría principal</label>
+        <select class="form-select" id="f-cat">
+          <option value="junior">Junior</option>
+          <option value="cadete">Cadete</option>
+          <option value="infantil">Infantil</option>
+          <option value="alevin">Alevín</option>
+          <option value="benjamin">Benjamín</option>
+        </select>
+      </div>
+      <div class="form-group full">
+        <label class="form-label">Categorías que entrena</label>
+        <div class="cats-grid">
+          <label class="cat-check"><input type="checkbox" value="junior" id="c-junior" /> Junior</label>
+          <label class="cat-check"><input type="checkbox" value="cadete" id="c-cadete" /> Cadete</label>
+          <label class="cat-check"><input type="checkbox" value="infantil" id="c-infantil" /> Infantil</label>
+          <label class="cat-check"><input type="checkbox" value="alevin" id="c-alevin" /> Alevín</label>
+          <label class="cat-check"><input type="checkbox" value="benjamin" id="c-benjamin" /> Benjamín</label>
+        </div>
+      </div>
+
+      <div class="section-sep">Licencia</div>
+      <div class="form-group">
+        <label class="form-label">Nº Licencia</label>
+        <input type="text" class="form-input" id="f-licencia" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">UCI ID</label>
+        <input type="text" class="form-input" id="f-uci" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">Cara A</label>
+        <input type="file" class="form-input" id="f-lic-a" accept="image/*,.pdf" style="padding:0.4rem" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">Cara B</label>
+        <input type="file" class="form-input" id="f-lic-b" accept="image/*,.pdf" style="padding:0.4rem" />
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-delete" id="btn-delete" onclick="deleteTecnico()" style="display:none">Eliminar</button>
+      <button class="btn-cancel" onclick="closeModal()">Cancelar</button>
+      <button class="btn-save" onclick="saveTecnico()">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- LICENCIA MODAL -->
+<div class="modal-overlay" id="lic-modal" style="z-index:200">
+  <div class="modal" style="width:800px">
+    <div class="modal-header">
+      <div class="modal-title">Licencia — <span id="lic-nombre"></span></div>
+      <button class="modal-close" onclick="document.getElementById('lic-modal').classList.remove('open')">×</button>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;min-height:300px">
+      <div style="background:#f5f5f5;border-radius:8px;border:1px solid var(--border);display:flex;align-items:center;justify-content:center;overflow:hidden">
+        <img id="lic-img1" src="" style="max-width:100%;max-height:400px;object-fit:contain" />
+      </div>
+      <div style="background:#f5f5f5;border-radius:8px;border:1px solid var(--border);display:flex;align-items:center;justify-content:center;overflow:hidden">
+        <img id="lic-img2" src="" style="max-width:100%;max-height:400px;object-fit:contain" />
+      </div>
+    </div>
+    <div class="modal-footer">
+      <a id="lic-dl1" href="" target="_blank" style="background:var(--accent);color:#fff;border:none;border-radius:8px;padding:0.7rem 1.5rem;font-weight:600;font-size:0.9rem;text-decoration:none">↓ Cara A</a>
+      <a id="lic-dl2" href="" target="_blank" style="background:var(--accent);color:#fff;border:none;border-radius:8px;padding:0.7rem 1.5rem;font-weight:600;font-size:0.9rem;text-decoration:none">↓ Cara B</a>
+      <button class="btn-cancel" onclick="document.getElementById('lic-modal').classList.remove('open')">Cerrar</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  const SUPABASE_URL = 'https://dbydtwkzknbpifneznsu.supabase.co';
+  const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRieWR0d2t6a25icGlmbmV6bnN1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzUyMjMwODIsImV4cCI6MjA5MDc5OTA4Mn0.HcTWBEaI-2EH66mAUAaEM2ppzDG3eCd1ANjopNZdt1g';
+  const STORAGE = 'https://dbydtwkzknbpifneznsu.supabase.co/storage/v1/object/public/Licencias';
+  const ADMIN_CODE = '2121';
+
+  let tecnicos = [];
+  let editingId = null;
+  let sortField = 'apellido1';
+  let sortDir = 1;
+
+  function doLogin() {
+    if (document.getElementById('login-input').value === ADMIN_CODE) {
+      document.getElementById('login-screen').style.display = 'none';
+      document.getElementById('app').style.display = 'block';
+      loadTecnicos();
+    } else {
+      document.getElementById('login-error').style.display = 'block';
+    }
+  }
+  document.getElementById('login-input').addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
+  function doLogout() {
+    document.getElementById('app').style.display = 'none';
+    document.getElementById('login-screen').style.display = 'flex';
+    document.getElementById('login-input').value = '';
+  }
+
+  async function sbFetch(method, path, body) {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
+      method,
+      headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${SUPABASE_KEY}`, 'Content-Type': 'application/json', 'Prefer': 'return=representation' },
+      body: body ? JSON.stringify(body) : undefined
+    });
+    if (!res.ok) throw new Error(await res.text());
+    const text = await res.text();
+    return text ? JSON.parse(text) : null;
+  }
+
+  async function uploadLicencia(filename, file) {
+    const res = await fetch(`${SUPABASE_URL}/storage/v1/object/Licencias/${filename}`, {
+      method: 'POST',
+      headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${SUPABASE_KEY}`, 'Content-Type': file.type, 'x-upsert': 'true' },
+      body: file
+    });
+    if (!res.ok) throw new Error(await res.text());
+  }
+
+  async function loadTecnicos() {
+    tecnicos = await sbFetch('GET', 'entrenadores?select=*&activo=eq.true&order=apellido1.asc');
+    updateStats();
+    renderTable();
+  }
+
+  function updateStats() {
+    document.getElementById('stat-total').textContent = tecnicos.length;
+    document.getElementById('stat-directores').textContent = tecnicos.filter(t => t.nivel && t.nivel.includes('Director')).length;
+    document.getElementById('stat-monitores').textContent = tecnicos.filter(t => t.nivel === 'Monitor').length;
+  }
+
+  function nivelBadge(nivel) {
+    if (!nivel) return '—';
+    const map = { 'Monitor': 'monitor', 'Director N1': 'director1', 'Director N2': 'director2', 'Director N3': 'director3', 'Pract. N3': 'practn3', 'Mecanico': 'mecanico', 'Responsable': 'mecanico' };
+    return `<span class="badge badge-${map[nivel] || 'monitor'}">${nivel}</span>`;
+  }
+
+  function catBadges(cats) {
+    if (!cats || cats.length === 0) return '—';
+    return cats.map(c => `<span class="badge badge-${c}" style="margin-right:3px">${c}</span>`).join('');
+  }
+
+  function sortBy(field) {
+    if (sortField === field) { sortDir *= -1; } else { sortField = field; sortDir = 1; }
+    document.querySelectorAll('[id^="sort-"]').forEach(el => el.textContent = '');
+    const el = document.getElementById('sort-' + field);
+    if (el) el.textContent = sortDir === 1 ? ' ↑' : ' ↓';
+    renderTable();
+  }
+
+  function renderTable() {
+    const q = document.getElementById('search').value.toLowerCase();
+    const nivel = document.getElementById('filter-nivel').value;
+    const cat = document.getElementById('filter-cat').value;
+
+    let filtered = tecnicos.filter(t => {
+      const match = !q || (t.nombre || '').toLowerCase().includes(q) || (t.apellido1 || '').toLowerCase().includes(q);
+      const matchNivel = !nivel || t.nivel === nivel;
+      const matchCat = !cat || (t.categorias_entrena && t.categorias_entrena.includes(cat)) || t.categoria === cat;
+      return match && matchNivel && matchCat;
+    });
+
+    filtered.sort((a, b) => {
+      const va = (a[sortField] || '').toString();
+      const vb = (b[sortField] || '').toString();
+      return va < vb ? -sortDir : va > vb ? sortDir : 0;
+    });
+
+    const tbody = document.getElementById('table-body');
+    if (filtered.length === 0) {
+      tbody.innerHTML = '<tr class="empty-row"><td colspan="8">Sin resultados</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = filtered.map(t => {
+      const idx = tecnicos.indexOf(t);
+      const nombre = `<strong>${t.apellido1 || ''} ${t.apellido2 || ''}</strong>, ${t.nombre || ''}`;
+      const licBtn = t.licencia_nombre
+        ? `<button onclick="event.stopPropagation();verLicencia('${t.licencia_nombre}')" style="background:var(--accent2);color:#fff;border:none;border-radius:6px;padding:0.3rem 0.7rem;cursor:pointer;font-size:0.75rem">📄 Ver</button>`
+        : '—';
+      return `<tr onclick="openModal(${idx})">
+        <td>${nombre}</td>
+        <td>${nivelBadge(t.nivel)}</td>
+        <td>${catBadges(t.categorias_entrena || (t.categoria ? [t.categoria] : []))}</td>
+        <td class="muted">${t.telefono || '—'}</td>
+        <td class="muted">${t.email || '—'}</td>
+        <td class="muted">${t.num_licencia || '—'}</td>
+        <td class="muted">${t.uci_id || '—'}</td>
+        <td>${licBtn}</td>
+      </tr>`;
+    }).join('');
+  }
+
+  function openModal(idx) {
+    const t = idx !== null ? tecnicos[idx] : null;
+    editingId = t ? t.id : null;
+    document.getElementById('modal-title').textContent = t ? `${t.nombre} ${t.apellido1 || ''}` : 'Nuevo técnico';
+    document.getElementById('btn-delete').style.display = t ? 'block' : 'none';
+
+    document.getElementById('f-nombre').value = t?.nombre || '';
+    document.getElementById('f-ap1').value = t?.apellido1 || '';
+    document.getElementById('f-ap2').value = t?.apellido2 || '';
+    document.getElementById('f-dni').value = t?.dni || '';
+    document.getElementById('f-tel').value = t?.telefono || '';
+    document.getElementById('f-email').value = t?.email || '';
+    document.getElementById('f-fnac').value = t?.fecha_nacimiento || '';
+    document.getElementById('f-cuenta').value = t?.numero_cuenta || '';
+    document.getElementById('f-nivel').value = t?.nivel || 'Monitor';
+    document.getElementById('f-cat').value = t?.categoria || 'junior';
+    document.getElementById('f-licencia').value = t?.num_licencia || '';
+    document.getElementById('f-uci').value = t?.uci_id || '';
+
+    ['junior','cadete','infantil','alevin','benjamin'].forEach(c => {
+      document.getElementById('c-' + c).checked = t?.categorias_entrena ? t.categorias_entrena.includes(c) : false;
+    });
+
+    document.getElementById('modal').classList.add('open');
+  }
+
+  function closeModal() {
+    document.getElementById('modal').classList.remove('open');
+    document.getElementById('f-lic-a').value = '';
+    document.getElementById('f-lic-b').value = '';
+    editingId = null;
+  }
+
+  async function saveTecnico() {
+    const cats = ['junior','cadete','infantil','alevin','benjamin'].filter(c => document.getElementById('c-' + c).checked);
+    const nombre = document.getElementById('f-nombre').value.trim();
+    const data = {
+      nombre, apellido1: document.getElementById('f-ap1').value.trim() || null,
+      apellido2: document.getElementById('f-ap2').value.trim() || null,
+      dni: document.getElementById('f-dni').value.trim() || null,
+      telefono: document.getElementById('f-tel').value.trim() || null,
+      email: document.getElementById('f-email').value.trim() || null,
+      fecha_nacimiento: document.getElementById('f-fnac').value || null,
+      numero_cuenta: document.getElementById('f-cuenta').value.trim() || null,
+      nivel: document.getElementById('f-nivel').value,
+      categoria: document.getElementById('f-cat').value,
+      categorias_entrena: cats.length > 0 ? cats : null,
+      num_licencia: document.getElementById('f-licencia').value.trim() || null,
+      uci_id: document.getElementById('f-uci').value.trim() || null,
+      activo: true
+    };
+
+    const fileA = document.getElementById('f-lic-a').files[0];
+    const fileB = document.getElementById('f-lic-b').files[0];
+    if ((fileA || fileB) && nombre) {
+      data.licencia_nombre = nombre.split(' ')[0];
+      try {
+        if (fileA) await uploadLicencia(`${data.licencia_nombre}1.${fileA.name.split('.').pop()}`, fileA);
+        if (fileB) await uploadLicencia(`${data.licencia_nombre}2.${fileB.name.split('.').pop()}`, fileB);
+      } catch(e) { showToast('Error subiendo licencia: ' + e.message, 'error'); }
+    }
+
+    try {
+      if (editingId) {
+        await sbFetch('PATCH', `entrenadores?id=eq.${editingId}`, data);
+        showToast('Técnico actualizado', 'success');
+      } else {
+        await sbFetch('POST', 'entrenadores', data);
+        showToast('Técnico creado', 'success');
+      }
+      closeModal();
+      await loadTecnicos();
+    } catch(e) { showToast('Error: ' + e.message, 'error'); }
+  }
+
+  async function deleteTecnico() {
+    if (!editingId || !confirm('¿Eliminar este técnico?')) return;
+    try {
+      await sbFetch('DELETE', `entrenadores?id=eq.${editingId}`);
+      showToast('Técnico eliminado', 'success');
+      closeModal();
+      await loadTecnicos();
+    } catch(e) { showToast('Error: ' + e.message, 'error'); }
+  }
+
+  function verLicencia(nombre) {
+    const url1 = `${STORAGE}/${nombre}1.png`;
+    const url2 = `${STORAGE}/${nombre}2.png`;
+    document.getElementById('lic-img1').src = url1;
+    document.getElementById('lic-img2').src = url2;
+    document.getElementById('lic-dl1').href = url1;
+    document.getElementById('lic-dl2').href = url2;
+    document.getElementById('lic-nombre').textContent = nombre;
+    document.getElementById('lic-modal').classList.add('open');
+  }
+
+  function showToast(msg, type = 'success') {
+    const t = document.getElementById('toast');
+    t.textContent = msg; t.className = `toast ${type} show`;
+    setTimeout(() => t.classList.remove('show'), 3000);
+  }
+
+  document.getElementById('modal').addEventListener('click', e => { if (e.target === document.getElementById('modal')) closeModal(); });
+  document.getElementById('lic-modal').addEventListener('click', e => { if (e.target === document.getElementById('lic-modal')) document.getElementById('lic-modal').classList.remove('open'); });
+</script>
+</body>
+</html>
