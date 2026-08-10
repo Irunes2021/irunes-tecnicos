@@ -134,6 +134,7 @@
         <span class="search-icon">⌕</span>
         <input type="text" class="search-input" id="search" placeholder="Buscar por nombre..." oninput="renderTable()" />
       </div>
+      <select class="filter-select" id="filter-temporada" onchange="cambiarTemporada()"></select>
       <select class="filter-select" id="filter-nivel" onchange="renderTable()">
         <option value="">Todos los niveles</option>
         <option value="Monitor">Monitor</option>
@@ -153,6 +154,7 @@
         <option value="benjamin">Benjamín</option>
       </select>
       <button class="btn-add" onclick="openModal(null)">+ Nuevo técnico</button>
+      <button class="btn-add" style="background:#6b7280" onclick="abrirRenovar()" title="Crear la temporada siguiente a partir de ésta">⟳ Renovar temporada</button>
     </div>
 
     <div class="table-wrap">
@@ -300,6 +302,20 @@
   </div>
 </div>
 
+<div id="modal-renovar" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:200;align-items:center;justify-content:center" onclick="if(event.target===this)cerrarRenovar()">
+  <div style="background:#fff;border-radius:12px;padding:1.6rem;width:min(520px,94vw);max-height:88vh;overflow-y:auto">
+    <h2 style="font-size:1.05rem;margin-bottom:.3rem">Renovar temporada</h2>
+    <p style="font-size:.85rem;color:var(--muted);margin-bottom:1.1rem">
+      Copia los técnicos activos a la temporada siguiente.
+    </p>
+    <div id="renovar-cuerpo" style="font-size:.9rem"></div>
+    <div style="display:flex;justify-content:flex-end;gap:.6rem;margin-top:1.4rem;padding-top:1rem;border-top:1px solid #eee">
+      <button class="btn-add" style="background:#e5e7eb;color:#374151" onclick="cerrarRenovar()">Cancelar</button>
+      <button class="btn-add" id="btn-confirmar-renovar" onclick="confirmarRenovar()" style="display:none">Renovar</button>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script>
@@ -316,14 +332,49 @@
   const ccCerrarSesion = g => document.cookie = `cc_${g}=; domain=.ccirunes.com; path=/; max-age=0; SameSite=Lax; Secure`;
   // ────────────────────────────────────────────────────────────
 
+  // ─── TEMPORADAS ─────────────────────────────────────────────
+  // Se leen de la base de datos: no hay que tocar nada cada año.
+  let TEMPORADAS = [];
+  let temporadaActual = null;
+  // ────────────────────────────────────────────────────────────
+
   let tecnicos = [];
   let editingId = null;
   let sortField = 'apellido1';
   let sortDir = 1;
 
-  function entrarApp() {
+  async function cargarTemporadas() {
+    const filas = await sbRpc('temporadas_tecnicos');
+    TEMPORADAS = filas.map(f => f.temporada);
+    if (!TEMPORADAS.length) TEMPORADAS = [siguienteTemporada(null)];
+    if (!temporadaActual || !TEMPORADAS.includes(temporadaActual))
+      temporadaActual = TEMPORADAS[0];
+    pintarSelectorTemporadas();
+  }
+
+  function pintarSelectorTemporadas() {
+    const sel = document.getElementById('filter-temporada');
+    sel.innerHTML = TEMPORADAS.map(t =>
+      `<option value="${t}"${t === temporadaActual ? ' selected' : ''}>Temporada ${t}</option>`
+    ).join('');
+  }
+
+  async function cambiarTemporada() {
+    temporadaActual = document.getElementById('filter-temporada').value;
+    await loadTecnicos();
+  }
+
+  // '2025-2026' -> '2026-2027'
+  function siguienteTemporada(t) {
+    if (!t) { const a = new Date().getFullYear(); return `${a}-${a + 1}`; }
+    const a = parseInt(t.split('-')[0]);
+    return `${a + 1}-${a + 2}`;
+  }
+
+  async function entrarApp() {
     document.getElementById('login-screen').style.display = 'none';
     document.getElementById('app').style.display = 'block';
+    await cargarTemporadas();
     loadTecnicos();
   }
 
@@ -341,6 +392,21 @@
     document.getElementById('app').style.display = 'none';
     document.getElementById('login-screen').style.display = 'flex';
     document.getElementById('login-input').value = '';
+  }
+
+  // Llamada a una función RPC de Supabase
+  async function sbRpc(fn, args) {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${fn}`, {
+      method: 'POST',
+      headers: {
+        'apikey': SUPABASE_KEY,
+        'Authorization': `Bearer ${SUPABASE_KEY}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(args || {})
+    });
+    if (!res.ok) throw new Error(await res.text());
+    return res.json();
   }
 
   async function sbFetch(method, path, body) {
@@ -364,7 +430,8 @@
   }
 
   async function loadTecnicos() {
-    tecnicos = await sbFetch('GET', 'entrenadores?select=*&activo=eq.true&order=apellido1.asc');
+    tecnicos = await sbFetch('GET',
+      `entrenadores?select=*&activo=eq.true&temporada=eq.${encodeURIComponent(temporadaActual)}&order=apellido1.asc`);
     updateStats();
     renderTable();
   }
@@ -486,6 +553,7 @@
       categorias_entrena: cats.length > 0 ? cats : null,
       num_licencia: document.getElementById('f-licencia').value.trim() || null,
       uci_id: document.getElementById('f-uci').value.trim() || null,
+      temporada: temporadaActual,
       activo: true
     };
 
@@ -531,6 +599,73 @@
     document.getElementById('lic-dl2').href = url2;
     document.getElementById('lic-nombre').textContent = nombre;
     document.getElementById('lic-modal').classList.add('open');
+  }
+
+  // ─── RENOVACIÓN DE TEMPORADA ────────────────────────────────
+  let renovarDestino = null;
+
+  async function abrirRenovar() {
+    renovarDestino = siguienteTemporada(temporadaActual);
+    const modal = document.getElementById('modal-renovar');
+    const cuerpo = document.getElementById('renovar-cuerpo');
+    const btn = document.getElementById('btn-confirmar-renovar');
+    modal.style.display = 'flex';
+    btn.style.display = 'none';
+    cuerpo.innerHTML = '<p style="color:var(--muted)">Calculando…</p>';
+
+    try {
+      if (TEMPORADAS.includes(renovarDestino)) {
+        cuerpo.innerHTML = `<div style="padding:.9rem;background:#fcebeb;border:1px solid #f7c1c1;border-radius:8px;color:#791f1f">
+          La temporada <strong>${renovarDestino}</strong> ya existe. No se puede renovar dos veces.</div>`;
+        return;
+      }
+
+      const filas = await sbRpc('previsualizar_renovacion_tecnicos',
+        { p_origen: temporadaActual, p_destino: renovarDestino });
+      const total = filas.reduce((a, f) => a + f.tecnicos, 0);
+
+      cuerpo.innerHTML = `
+        <p style="margin-bottom:.9rem">De <strong>${temporadaActual}</strong> a <strong>${renovarDestino}</strong></p>
+        <table style="width:100%;border-collapse:collapse;font-size:.9rem">
+          ${filas.map(f => `<tr>
+            <td style="padding:.35rem 0">${f.nivel}</td>
+            <td style="text-align:right;font-weight:600">${f.tecnicos}</td></tr>`).join('')}
+          <tr style="border-top:1px solid #ddd">
+            <td style="padding:.5rem 0;font-weight:600">Total</td>
+            <td style="text-align:right;font-weight:600">${total}</td></tr>
+        </table>
+        <p style="margin-top:1rem;font-size:.82rem;color:var(--muted)">
+          Se conservan nivel, categorías, número de licencia y UCI ID.
+          La imagen de la licencia queda en blanco: hay que subirla de nuevo cada temporada.
+        </p>`;
+      btn.style.display = 'inline-block';
+    } catch (e) {
+      cuerpo.innerHTML = `<div style="padding:.9rem;background:#fcebeb;border:1px solid #f7c1c1;border-radius:8px;color:#791f1f">
+        No se ha podido calcular la previsualización.<br><small>${e.message}</small></div>`;
+    }
+  }
+
+  function cerrarRenovar() {
+    document.getElementById('modal-renovar').style.display = 'none';
+  }
+
+  async function confirmarRenovar() {
+    const btn = document.getElementById('btn-confirmar-renovar');
+    btn.disabled = true; btn.textContent = 'Renovando…';
+    try {
+      const r = await sbRpc('renovar_temporada_tecnicos',
+        { p_origen: temporadaActual, p_destino: renovarDestino });
+      if (!r.ok) { showToast(r.error, 'error'); return; }
+      showToast(`${r.creados} técnicos renovados a ${r.destino}`, 'success');
+      cerrarRenovar();
+      temporadaActual = r.destino;
+      await cargarTemporadas();
+      await loadTecnicos();
+    } catch (e) {
+      showToast('Error al renovar: ' + e.message, 'error');
+    } finally {
+      btn.disabled = false; btn.textContent = 'Renovar';
+    }
   }
 
   function showToast(msg, type = 'success') {
