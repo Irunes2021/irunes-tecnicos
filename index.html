@@ -347,8 +347,12 @@
     const filas = await sbRpc('temporadas_tecnicos');
     TEMPORADAS = filas.map(f => f.temporada);
     if (!TEMPORADAS.length) TEMPORADAS = [siguienteTemporada(null)];
-    if (!temporadaActual || !TEMPORADAS.includes(temporadaActual))
-      temporadaActual = TEMPORADAS[0];
+    // Por defecto, la temporada en curso según la fecha.
+    // Si aún no existe en la base de datos, la más reciente que haya.
+    if (!temporadaActual || !TEMPORADAS.includes(temporadaActual)) {
+      const enCurso = temporadaEnCurso();
+      temporadaActual = TEMPORADAS.includes(enCurso) ? enCurso : TEMPORADAS[0];
+    }
     pintarSelectorTemporadas();
   }
 
@@ -362,6 +366,15 @@
   async function cambiarTemporada() {
     temporadaActual = document.getElementById('filter-temporada').value;
     await loadTecnicos();
+  }
+
+  // La temporada en curso empieza el 1 de octubre.
+  const MES_INICIO_TEMPORADA = 10;
+  function temporadaEnCurso(hoy = new Date()) {
+    const a = hoy.getFullYear();
+    return (hoy.getMonth() + 1) >= MES_INICIO_TEMPORADA
+      ? `${a}-${a + 1}`
+      : `${a - 1}-${a}`;
   }
 
   // '2025-2026' -> '2026-2027'
